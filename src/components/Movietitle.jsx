@@ -1,30 +1,32 @@
-import React from "react";
+import axios from 'axios';
+
 
 const Movietitle = ({ Moviename, MovieActor, poster, isLiked, onLike, onOpen }) => {
-  const imageUrl = `https://image.tmdb.org/t/p/w500${poster}`;
+  // Fallback to a placeholder if poster is missing
+  const imageUrl = poster 
+    ? `https://image.tmdb.org/t/p/w500${poster}` 
+    : "https://via.placeholder.com/500x750?text=No+Poster+Available";
 
   return (
-    /* We attach onOpen here so clicking the card opens the video modal */
     <div className="movie-card" onClick={onOpen} style={{ cursor: "pointer" }}>
-      <img src={imageUrl} alt={Moviename} />
+      <img src={imageUrl} alt={Moviename} loading="lazy" />
       <h3>{Moviename}</h3>
       <div className="movie-info">
+        {/* Note: TMDB 'vote_average' is usually what goes here, 
+            make sure MovieActor is passing the right data! */}
         <span>★ {MovieActor}</span>
         <button 
           className="like-button" 
           onClick={(e) => {
-            // e.stopPropagation prevents the modal from opening 
-            // when you ONLY want to click the Like button.
             e.stopPropagation(); 
             onLike();
           }}
-          style={{ color: isLiked ? 'pink' : 'white' }}
-    >
-      {isLiked ? "❤️ LIKED" : "🤍 LIKE"}
+          style={{ color: isLiked ? '#ff4d4d' : 'white' }}
+        >
+          {isLiked ? "❤️ LIKED" : "🤍 LIKE"}
         </button>
       </div>
     </div>
   );
 };
-
 export default Movietitle;

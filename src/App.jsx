@@ -2,8 +2,16 @@ import React, { useState, useEffect } from "react";
 import Movietitle from "./components/Movietitle.jsx";
 import MovieModal from "./components/MovieModal.jsx";
 import "./index.css";
+import axios from 'axios';
 
- const API_KEY = '2d37732996d616f067ad72d943e51c19'; 
+const tmdb = axios.create({
+  baseURL: 'https://api.themoviedb.org/3',
+  params: {
+    api_key: import.meta.env.VITE_TMDB_API_KEY,
+    language: 'en-US',
+  },
+});
+
 
 const App = () => {
   const [movies, setMovies] = useState([]);
@@ -20,37 +28,37 @@ const darkBg = "/background-new.jpg";
 const lightBg = "/src/assets/background-inverse.png";
 
   
-  
+  // Fetch Genres
 useEffect(() => {
   const fetchGenres = async () => {
     try {
-      
-  const response = await fetch(`https://api.themoviedb.org/3/genre/movie/list?api_key=${API_KEY}&language=en-US`);
-      const data = await response.json();
-      if (data.genres) {
-        setGenres(data.genres);
-      }
-    }catch (error) {
+      const { data } = await tmdb.get('/genre/movie/list'); // No API_KEY needed here!
+      if (data.genres) setGenres(data.genres);
+    } catch (error) {
       console.error("Genre fetch failed:", error);
     }
-    };
-   fetchGenres();}, []);
+  };
+  fetchGenres();
+}, []);
 
+// Fetch Movies
 useEffect(() => {
   const fetchMovies = async () => {
     setIsLoading(true);
-    let url = "";
-    if (searchTerm) { 
-      url = `https://api.themoviedb.org/3/search/movie?api_key=${API_KEY}&query=${encodeURIComponent(searchTerm)}&page=${page}`;
-    } else if (selectedGenre) {
-      url = `https://api.themoviedb.org/3/discover/movie?api_key=${API_KEY}&with_genres=${selectedGenre}&page=${page}`;
-    } else {
-      url = `https://api.themoviedb.org/3/movie/popular?api_key=${API_KEY}&page=${page}`;
-    }
-
     try {
-      const response = await fetch(url);
-      const data = await response.json();
+      let endpoint = '/movie/popular';
+      let extraParams = { page };
+
+      if (searchTerm) {
+        endpoint = '/search/movie';
+        extraParams.query = searchTerm;
+      } else if (selectedGenre) {
+        endpoint = '/discover/movie';
+        extraParams.with_genres = selectedGenre;
+      }
+
+      // Clean and simple - the instance handles the key for you!
+const { data } = await tmdb.get(endpoint, { params: extraParams });
       setMovies(data.results || []);
     } catch (error) {
       console.error("Error fetching movies:", error);
@@ -59,7 +67,8 @@ useEffect(() => {
     }
   };
 
-  fetchMovies(); }, [searchTerm, selectedGenre, page]);
+  fetchMovies();
+}, [searchTerm, selectedGenre, page]);
 
 useEffect(() => {
   if (isLightMode) {
@@ -71,30 +80,35 @@ useEffect(() => {
   
 useEffect(() => {
   const fetchMovies = async () => {
-      setIsLoading(true); 
-  const URL = searchTerm 
-        ? `https://api.themoviedb.org/3/search/movie?api_key=${API_KEY}&query=${encodeURIComponent(searchTerm)}&page=${page}`
-        : `https://api.themoviedb.org/3/movie/popular?api_key=${API_KEY}&page=${page}`;
+    setIsLoading(true);
+    try {
+      // 1. Decide which endpoint to hit
+      const endpoint = searchTerm ? '/search/movie' : '/movie/popular';
+      
+      // 2. Pass only the extra parameters (Axios merges the API_KEY automatically)
+      const { data } = await tmdb.get(endpoint, {
+        params: {
+          query: searchTerm,
+          page: page,
+          with_genres: selectedGenre // Added this so your genre filter works too!
+        }
+      });
 
-   try {
-        const response = await fetch(URL);
-        const data = await response.json();
-        setMovies(data.results || []); 
+      setMovies(data.results || []);
     } catch (error) {
-        console.error("Error fetching movies:", error);
+      console.error("Error fetching movies:", error);
     } finally {
-        setIsLoading(false); 
-      }
-    };[searchTerm, page, selectedGenre]
+      setIsLoading(false);
+    }
+  };
 
+  // 3. Keep your Debounce logic exactly as it was
   const delayDebounceFn = setTimeout(() => {
-      fetchMovies();
-    }, 500);
+    fetchMovies();
+  }, 500);
 
-    return () => clearTimeout(delayDebounceFn); 
-    }, [searchTerm, page]);
-
-  
+  return () => clearTimeout(delayDebounceFn);
+}, [searchTerm, page, selectedGenre]); // Ensure all dependencies are here  
 useEffect(() => {
     if (selectedMovie) {
       document.body.style.overflow = "hidden";

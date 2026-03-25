@@ -1,42 +1,41 @@
 import React, { useState, useEffect } from "react";
+import axios from 'axios';
+
 
 const MovieModal = ({ movie, isLiked, onLike, onClose }) => {
   const [trailerKey, setTrailerKey] = useState(null);
   const [watchLink, setWatchLink] = useState(null); // New state for streaming link
   const API_KEY = '2d37732996d616f067ad72d943e51c19'; 
 
-  useEffect(() => {
-    const fetchMovieData = async () => {
-      try {
-        const videoRes = await fetch(
-          `https://api.themoviedb.org/3/movie/${movie.id}/videos?api_key=${API_KEY}`
-        );
-        const videoData = await videoRes.json();
-        const video = videoData.results?.find(
-          (vid) => vid.site === "YouTube" && (vid.type === "Trailer" || vid.type === "Teaser" || vid.type === "Clip")
-        );
-        setTrailerKey(video ? video.key : null);
+useEffect(() => {
+  const fetchMovieData = async () => {
+    try {
+      // Start both requests at the same time
+      const [videoRes, providerRes] = await axios.all([
+        axios.get(`https://api.themoviedb.org/3/movie/${movie.id}/videos`, { params: { api_key: API_KEY } }),
+        axios.get(`https://api.themoviedb.org/3/movie/${movie.id}/watch/providers`, { params: { api_key: API_KEY } })
+      ]);
 
-        // 2. Fetch Watch Providers (Netflix, Disney+, etc.)
-        const providerRes = await fetch(
-          `https://api.themoviedb.org/3/movie/${movie.id}/watch/providers?api_key=${API_KEY}`
-        );
-        const providerData = await providerRes.json();
-        
-        // We use the 'link' property which TMDB provides to direct users to local services
-        // Looking for US or IN (India) results as a fallback
-        const link = providerData.results?.US?.link || providerData.results?.IN?.link || providerData.results?.GB?.link;
-        setWatchLink(link);
+      // Handle Videos
+      const video = videoRes.data.results?.find(
+        (vid) => vid.site === "YouTube" && ["Trailer", "Teaser", "Clip"].includes(vid.type)
+      );
+      setTrailerKey(video ? video.key : null);
 
-      } catch (error) {
-        console.error("Error fetching movie data:", error);
-      }
-    };
+      // Handle Providers
+      const link = providerRes.data.results?.IN?.link || providerRes.data.results?.US?.link;
+      setWatchLink(link);
 
-    if (movie?.id) {
-      fetchMovieData();
+    } catch (error) {
+      // Axios catch block handles 404s, 500s, and network errors automatically
+      console.error("Error fetching movie data:", error.message);
     }
-  }, [movie.id]);
+  };
+
+  if (movie?.id) {
+    fetchMovieData();
+  }
+}, [movie.id]);
 
   const handleWatchClick = () => {
     if (watchLink) {
