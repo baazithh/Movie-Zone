@@ -1,33 +1,36 @@
 import React, { useState, useEffect } from "react";
 import axios from 'axios';
+import tmdb from "../api/tmdb";
 
 
 const MovieModal = ({ movie, isLiked, onLike, onClose }) => {
   const [trailerKey, setTrailerKey] = useState(null);
   const [watchLink, setWatchLink] = useState(null); // New state for streaming link
-  const API_KEY = '2d37732996d616f067ad72d943e51c19'; 
+   
 
 useEffect(() => {
   const fetchMovieData = async () => {
     try {
-      // Start both requests at the same time
-      const [videoRes, providerRes] = await axios.all([
-        axios.get(`https://api.themoviedb.org/3/movie/${movie.id}/videos`, { params: { api_key: API_KEY } }),
-        axios.get(`https://api.themoviedb.org/3/movie/${movie.id}/watch/providers`, { params: { api_key: API_KEY } })
+      // 1. Parallel requests using your custom instance 'tmdb'
+      const [videoRes, providerRes] = await Promise.all([
+        tmdb.get(`/movie/${movie.id}/videos`),
+        tmdb.get(`/movie/${movie.id}/watch/providers`)
       ]);
 
-      // Handle Videos
-      const video = videoRes.data.results?.find(
+      // 2. Extract and Handle Videos (YouTube logic)
+      const videoResults = videoRes.data.results || [];
+      const video = videoResults.find(
         (vid) => vid.site === "YouTube" && ["Trailer", "Teaser", "Clip"].includes(vid.type)
       );
       setTrailerKey(video ? video.key : null);
 
-      // Handle Providers
-      const link = providerRes.data.results?.IN?.link || providerRes.data.results?.US?.link;
+      // 3. Handle Providers (Prioritizing India/IN, then falling back to US)
+      const providerResults = providerRes.data.results || {};
+      const link = providerResults.IN?.link || providerResults.US?.link;
       setWatchLink(link);
 
     } catch (error) {
-      // Axios catch block handles 404s, 500s, and network errors automatically
+      // Axios instance automatically throws for 401, 404, etc.
       console.error("Error fetching movie data:", error.message);
     }
   };
@@ -35,7 +38,9 @@ useEffect(() => {
   if (movie?.id) {
     fetchMovieData();
   }
-}, [movie.id]);
+}, [movie?.id]); // Only re-run if the movie ID changes
+
+  
 
   const handleWatchClick = () => {
     if (watchLink) {
