@@ -47,53 +47,22 @@ useEffect(() => {
     setIsLoading(true);
     try {
       let endpoint = '/movie/popular';
-      let extraParams = { page };
+      let params = { page: page };
 
+      // 1. Priority: Search takes first place
       if (searchTerm) {
         endpoint = '/search/movie';
-        extraParams.query = searchTerm;
-      } else if (selectedGenre) {
+        params.query = searchTerm;
+      } 
+      // 2. Second Priority: If not searching, check for Genre
+      else if (selectedGenre) {
         endpoint = '/discover/movie';
-        extraParams.with_genres = selectedGenre;
+        params.with_genres = selectedGenre;
       }
 
-      // Clean and simple - the instance handles the key for you!
-const { data } = await tmdb.get(endpoint, { params: extraParams });
-      setMovies(data.results || []);
-    } catch (error) {
-      console.error("Error fetching movies:", error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  fetchMovies();
-}, [searchTerm, selectedGenre, page]);
-
-useEffect(() => {
-  if (isLightMode) {
-    document.body.classList.add("light-mode");
-  } else {
-    document.body.classList.remove("light-mode");
-  }
-}, [isLightMode]);
-  
-useEffect(() => {
-  const fetchMovies = async () => {
-    setIsLoading(true);
-    try {
-      // 1. Decide which endpoint to hit
-      const endpoint = searchTerm ? '/search/movie' : '/movie/popular';
+      // 3. Make the call using your Axios instance
+      const { data } = await tmdb.get(endpoint, { params });
       
-      // 2. Pass only the extra parameters (Axios merges the API_KEY automatically)
-      const { data } = await tmdb.get(endpoint, {
-        params: {
-          query: searchTerm,
-          page: page,
-          with_genres: selectedGenre // Added this so your genre filter works too!
-        }
-      });
-
       setMovies(data.results || []);
     } catch (error) {
       console.error("Error fetching movies:", error);
@@ -102,13 +71,15 @@ useEffect(() => {
     }
   };
 
-  // 3. Keep your Debounce logic exactly as it was
+  // 4. Wrap it in your debounce logic for smooth searching
   const delayDebounceFn = setTimeout(() => {
     fetchMovies();
   }, 500);
 
   return () => clearTimeout(delayDebounceFn);
-}, [searchTerm, page, selectedGenre]); // Ensure all dependencies are here  
+
+  // 5. Watch all the triggers!
+}, [searchTerm, selectedGenre, page]); // Ensure all dependencies are here  
 useEffect(() => {
     if (selectedMovie) {
       document.body.style.overflow = "hidden";
